@@ -2,28 +2,69 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: ebalance
-      POSTGRES_PASSWORD: ebalance
-      POSTGRES_DB: ebalance_dev
+      POSTGRES_USER: ${POSTGRES_USER:-ebalance}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ebalance}
+      POSTGRES_DB: ${POSTGRES_DB:-ebalance_dev}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ebalance"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ebalance}"]
       interval: 5s
       timeout: 5s
       retries: 5
+    mem_limit: 200m
+    restart: unless-stopped
 
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
       retries: 5
+    mem_limit: 64m
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    env_file:
+      - apps/backend/.env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ebalance}:${POSTGRES_PASSWORD:-ebalance}@postgres:5432/${POSTGRES_DB:-ebalance_dev}?connection_limit=5
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4000:4000"
+    mem_limit: 350m
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env, e.g. api.yourdomain.com}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+    mem_limit: 64m
+    restart: unless-stopped
 
 volumes:
   pgdata:
+  caddy_data:
+  caddy_config:
