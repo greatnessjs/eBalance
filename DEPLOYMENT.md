@@ -192,31 +192,62 @@ docker compose exec backend npx prisma migrate deploy   # only if new migrations
 
 ## Docker command reference
 
+### Deploying / updating code
 ```bash
-# Status / logs
-docker compose ps
-docker compose logs backend
-docker compose logs -f backend
-docker compose logs --tail=50 backend
-
-# Restart / stop
-docker compose restart backend
-docker compose stop
-docker compose start
-docker compose down                 # removes containers, keeps volumes
-
-# Inside the container
-docker compose exec backend sh
-docker compose exec backend npx prisma migrate deploy
-
-# Cleanup
-docker image prune -f
-docker system df
+git pull
+docker compose up -d --build          # rebuilds only what changed, restarts affected containers
+docker compose exec backend npx prisma migrate deploy   # only when there are new migrations
 ```
 
-`docker compose down -v` is avoided unless volumes are meant to be wiped — this would delete
-Caddy's TLS certs (regenerable) and, on a setup with a local Postgres, the database itself. Not a
-risk currently since Postgres was moved to Supabase, but worth knowing.
+### Checking status / health
+```bash
+docker compose ps                     # container status, ports, uptime
+docker compose logs backend           # full logs for one service
+docker compose logs -f backend        # follow logs live (Ctrl+C to stop)
+docker compose logs --tail=50 backend # last 50 lines
+docker compose logs                   # all services interleaved
+```
+
+### Restarting things
+```bash
+docker compose restart backend        # restart one service
+docker compose restart                # restart everything
+docker compose stop                   # stop all containers (keeps them, doesn't remove)
+docker compose start                  # start them back up
+docker compose down                   # stop and remove containers (volumes/data persist)
+```
+
+### Running one-off commands inside the backend container
+```bash
+docker compose exec backend sh                          # open a shell inside the running container
+docker compose exec backend npx prisma migrate deploy    # run migrations
+docker compose exec backend npx prisma studio            # inspect DB (usually easier to run locally against Supabase directly, since Studio's port isn't exposed)
+docker compose exec backend node -e "console.log(process.env.NODE_ENV)"  # quick sanity checks
+```
+
+### Debugging a crash-looping container
+```bash
+docker compose ps                     # look for "Restarting" status
+docker compose logs --tail=100 backend
+docker inspect ebalance-backend-1 --format '{{.State.Health.Status}}'  # if a healthcheck exists
+```
+
+### Cleaning up disk space
+Safe to run occasionally — won't touch running containers/volumes.
+```bash
+docker image prune -f                 # remove old dangling images (e.g. previous builds)
+docker system df                      # see how much disk Docker is using
+```
+
+### Rarely needed, but good to know
+```bash
+docker compose down && docker compose up -d --build   # full teardown + rebuild (use if things get into a weird state)
+docker volume ls                                       # list volumes (caddy_data/caddy_config live here)
+```
+
+⚠️ **Avoid `docker compose down -v`** unless volumes are meant to be wiped — this would delete
+Caddy's TLS certs (regenerable, no big deal) and, on a setup with a local Postgres, the database
+itself. Not a risk currently since Postgres was moved to Supabase, but worth knowing generally.
 
 ## Post-deploy notes
 
