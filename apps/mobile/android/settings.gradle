@@ -1,0 +1,10 @@
+// npm workspaces hoists shared deps (react-native, @react-native/*) to the
+// monorepo root node_modules instead of apps/mobile/node_modules, so these
+// paths go up to the workspace root rather than using RN's single-package
+// defaults (../node_modules).
+pluginManagement { includeBuild("../../../node_modules/@react-native/gradle-plugin") }
+plugins { id("com.facebook.react.settings") }
+extensions.configure(com.facebook.react.ReactSettingsExtension){ ex -> ex.autolinkLibrariesFromCommand() }
+rootProject.name = 'EBalance'
+include ':app'
+includeBuild('../../../node_modules/@react-native/gradle-plugin')

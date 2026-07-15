@@ -1,0 +1,19 @@
+{
+  "senders": [
+    "GTBank", "GTWorld",
+    "AccessBank", "Access",
+    "Zenith", "ZenithBank",
+    "UBA", "UBAAlert",
+    "FirstBank", "FBNMobile",
+    "OPay", "OPayNG",
+    "PalmPay",
+    "Moniepoint", "MoniepointMFB",
+    "WemaBank", "ALAT",
+    "SterlingBank", "Sterling",
+    "FCMB",
+    "FidelityBank", "Fidelity",
+    "StanbicIBTC", "Stanbic",
+    "UnionBank", "UBN",
+    "KeystoneBank", "Keystone"
+  ]
+}

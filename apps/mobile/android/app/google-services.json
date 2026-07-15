@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "535493066042",
+    "project_id": "ebalance-94beb",
+    "storage_bucket": "ebalance-94beb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:535493066042:android:e4e344db46038c61052403",
+        "android_client_info": {
+          "package_name": "com.ebalance"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCKuSdkEse-_95GcP7tR5KE4LSwEaQuBKE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

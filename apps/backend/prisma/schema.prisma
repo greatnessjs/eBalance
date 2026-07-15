@@ -1,0 +1,354 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- AUTH ----------
+
+model User {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  phone           String?  @unique
+  fullName        String
+  passwordHash    String?
+  isEmailVerified Boolean  @default(false)
+  status          UserStatus @default(ACTIVE)
+  timezone        String   @default("UTC")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  authCredentials      AuthCredential[]
+  refreshTokens        RefreshToken[]
+  categories           Category[]
+  transactions         Transaction[]
+  budgets              Budget[]
+  budgetNotifications  BudgetNotification[]
+  rawSmsMessages       RawSms[]
+  categoryCorrections  CategoryCorrection[]
+  healthScoreSnapshots FinancialHealthScoreSnapshot[]
+  deviceTokens         DeviceToken[]
+  expenseReminderLogs  ExpenseReminderLog[]
+
+  @@index([email])
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+model AuthCredential {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider   AuthProvider
+  providerId String
+  secret     String?
+  createdAt  DateTime @default(now())
+
+  @@unique([provider, providerId])
+  @@index([userId])
+}
+
+enum AuthProvider {
+  EMAIL
+  GOOGLE
+  APPLE
+  OTP_PHONE
+}
+
+model RefreshToken {
+  id                  String   @id @default(cuid())
+  userId              String
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash           String   @unique
+  expiresAt           DateTime
+  revokedAt           DateTime?
+  replacedByTokenHash String?
+  userAgent           String?
+  ipAddress           String?
+  createdAt           DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// ---------- CATEGORIES ----------
+
+model Category {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  icon       String?
+  color      String?
+  type       CategoryType @default(EXPENSE)
+  isDefault  Boolean  @default(false)
+  isArchived Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  transactions Transaction[]
+  budgets      Budget[]
+  suggestedIn  CategoryCorrection[] @relation("SuggestedCategory")
+  correctedIn  CategoryCorrection[] @relation("CorrectedCategory")
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+enum CategoryType {
+  EXPENSE
+  INCOME
+  TRANSFER
+}
+
+// ---------- TRANSACTIONS ----------
+
+model Transaction {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId    String?
+  category      Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  type          TransactionType
+  amount        Int
+  currency      String   @default("NGN")
+  description   String?
+  merchant      String?
+  notes         String?
+  tags          String[] @default([])
+
+  sourceAccount AccountSource
+  bankName      String?
+
+  occurredAt    DateTime
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  origin        TransactionOrigin @default(MANUAL)
+  rawSmsId      String?  @unique
+  rawSms        RawSms?  @relation(fields: [rawSmsId], references: [id], onDelete: SetNull)
+
+  isDeleted     Boolean  @default(false)
+
+  corrections   CategoryCorrection[]
+
+  @@index([userId, occurredAt])
+  @@index([userId, categoryId, occurredAt])
+  @@index([userId, type, occurredAt])
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+}
+
+enum AccountSource {
+  CASH
+  BANK
+  WALLET
+}
+
+enum TransactionOrigin {
+  MANUAL
+  SMS_IMPORT
+  AI_SUGGESTED
+}
+
+// ---------- BUDGETS ----------
+
+model Budget {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  amount      Int
+  period      BudgetPeriod @default(MONTHLY)
+  periodMonth Int
+  periodYear  Int
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  notifications BudgetNotification[]
+
+  @@unique([userId, categoryId, period, periodMonth, periodYear])
+  @@index([userId, periodYear, periodMonth])
+}
+
+enum BudgetPeriod {
+  MONTHLY
+}
+
+model BudgetNotification {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  budgetId    String
+  budget      Budget   @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+
+  threshold   BudgetThreshold
+  triggeredAt DateTime @default(now())
+  spentAmount Int
+  status      NotificationStatus @default(PENDING)
+  channel     NotificationChannel @default(IN_APP)
+
+  @@unique([budgetId, threshold])
+  @@index([userId, status])
+}
+
+enum BudgetThreshold {
+  STARTED
+  FIFTY
+  SEVENTY_FIVE
+  NINETY
+  ONE_HUNDRED
+  ONE_TWENTY
+}
+
+enum NotificationStatus {
+  PENDING
+  DELIVERED
+  READ
+  FAILED
+}
+
+enum NotificationChannel {
+  IN_APP
+  PUSH
+  EMAIL
+}
+
+// ---------- SMS INGEST ----------
+
+model RawSms {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  rawText       String
+  sender        String?
+  receivedAt    DateTime
+
+  detectedBank  String?
+  parseStatus   SmsParseStatus @default(PENDING)
+  parserVersion String?
+  parsedPayload Json?
+  dedupHash     String?  @unique
+
+  errorMessage  String?
+
+  createdAt     DateTime @default(now())
+
+  transaction   Transaction?
+
+  @@index([userId, parseStatus])
+  @@index([userId, receivedAt])
+}
+
+enum SmsParseStatus {
+  PENDING
+  PARSED
+  UNRECOGNIZED
+  FAILED
+}
+
+// ---------- AI CATEGORIZATION FEEDBACK ----------
+
+model CategoryCorrection {
+  id                  String   @id @default(cuid())
+  userId              String
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactionId       String
+  transaction         Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  descriptionSnapshot String
+  suggestedCategoryId String?
+  suggestedCategory   Category? @relation("SuggestedCategory", fields: [suggestedCategoryId], references: [id], onDelete: SetNull)
+  correctedCategoryId String
+  correctedCategory   Category @relation("CorrectedCategory", fields: [correctedCategoryId], references: [id], onDelete: Cascade)
+
+  aiConfidence        Float?
+  aiProvider          String?
+  createdAt           DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([correctedCategoryId])
+}
+
+// ---------- PUSH NOTIFICATIONS ----------
+
+model DeviceToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  platform  DevicePlatform
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+enum DevicePlatform {
+  IOS
+  ANDROID
+}
+
+model ExpenseReminderLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  period    ReminderPeriod
+  localDate String
+  status    ReminderLogStatus
+  sentAt    DateTime @default(now())
+
+  @@unique([userId, period, localDate])
+  @@index([userId, localDate])
+}
+
+enum ReminderPeriod {
+  MORNING
+  AFTERNOON
+  EVENING
+}
+
+enum ReminderLogStatus {
+  SENT
+  SKIPPED
+  FAILED
+}
+
+// ---------- FINANCIAL HEALTH ----------
+
+model FinancialHealthScoreSnapshot {
+  id                   String   @id @default(cuid())
+  userId               String
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  periodMonth          Int
+  periodYear           Int
+
+  totalIncome          Int
+  totalExpense         Int
+  savingsRate          Float
+  budgetAdherenceScore Float?
+  netCashFlow          Int
+
+  healthScore          Int
+  computedAt           DateTime @default(now())
+
+  @@unique([userId, periodYear, periodMonth])
+  @@index([userId, periodYear, periodMonth])
+}

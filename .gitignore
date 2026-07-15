@@ -1,0 +1,23 @@
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.local
+.turbo/
+*.log
+.DS_Store
+
+# backend
+apps/backend/dist/
+apps/backend/generated/
+
+# mobile
+apps/mobile/android/app/build/
+apps/mobile/android/.gradle/
+apps/mobile/android/local.properties
+apps/mobile/ios/Pods/
+apps/mobile/ios/build/
+apps/mobile/.expo/
+*.keystore
+!debug.keystore
