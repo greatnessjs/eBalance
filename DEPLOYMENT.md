@@ -4,6 +4,8 @@ This document records how the `apps/backend` service was containerized and deplo
 server, the reasoning behind each decision, and the issues hit along the way (so future-you, or
 anyone else touching this, doesn't have to rediscover them).
 
+**Live server**: `https://172-239-109-23.sslip.io` (Linode Nanode 1GB, London region)
+
 ## Architecture overview
 
 ```
@@ -255,5 +257,5 @@ itself. Not a risk currently since Postgres was moved to Supabase, but worth kno
   logs is routine background noise once a server is publicly reachable — not a targeted attack.
 - `CORS_ORIGIN`, JWT secrets, and any admin-only routes should be reviewed before real user traffic,
   since the endpoint is now publicly discoverable.
-- Use `https://<sslip.io-hostname>` as the mobile app's `API_BASE_URL`. Swap `DOMAIN` in the root
-  `.env` for a real domain later — no other config changes needed.
+- Use `https://172-239-109-23.sslip.io` as the mobile app's `API_BASE_URL`. Swap `DOMAIN` in the
+  root `.env` for a real domain later — no other config changes needed.
