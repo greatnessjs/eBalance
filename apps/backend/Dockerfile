@@ -3,6 +3,7 @@
 # Build from the monorepo root: docker build -f apps/backend/Dockerfile .
 
 FROM node:20-alpine AS base
+RUN apk add --no-cache openssl
 WORKDIR /repo
 
 FROM base AS deps
